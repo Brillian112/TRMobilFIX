@@ -29,33 +29,48 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.tr.uitr.navigation.Screen
 import com.example.tr.uitr.viewmodel.AttendanceViewModel
+import com.example.tr.uitr.viewmodel.AuthViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AbsensiScreen(
     navController: NavController,
-    attendanceViewModel: AttendanceViewModel
+    attendanceViewModel: AttendanceViewModel,
+    authViewModel: AuthViewModel
 ) {
     val utamaHijau = Color(0xFF0F6E52)
     val merahTombol = Color(0xFFC62828)
+    val biruTombol = Color(0xFF1976D2) // 🔴 Warna untuk tombol Shift Baru
     val bgLight = Color(0xFFF8F9FA)
 
     val listAbsensi = attendanceViewModel.attendances
     val isLoading = attendanceViewModel.isLoading
+    val currentUser = authViewModel.user // 🔴 Mengambil data user yang sedang login
 
     val todayDisplay = SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).format(Date())
     val todayIsoDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
 
-    // Logika pencarian data absensi hari ini yang aman (take 10 karakter pertama)
-    val absensiHariIni = listAbsensi.find {
-        if (it.attendanceDate.isNullOrBlank()) false
-        else it.attendanceDate.take(10) == todayIsoDate
+    // 🔴 STATE BARU: Untuk memicu "Shift Baru" yang mereset layar
+    var forceNewShift by remember { mutableStateOf(false) }
+
+    // Jalankan ulang fetch data absensi setiap kali user berubah
+    LaunchedEffect(authViewModel.user) {
+        if (authViewModel.user != null) {
+            attendanceViewModel.fetchAttendances()
+            forceNewShift = false // Reset status shift baru jika beda user
+        } else {
+            attendanceViewModel.clearData()
+        }
+    }
+
+    // 🔴 PERBAIKAN LOGIKA: Sekarang mencari absensi khusus milik USER YANG LOGIN, dan menggunakan findLast untuk shift terbaru
+    val absensiHariIni = if (forceNewShift) null else listAbsensi.findLast {
+        val isToday = !it.attendanceDate.isNullOrBlank() && it.attendanceDate.take(10) == todayIsoDate
+        val isMyAttendance = (it.user?.id == currentUser?.id) || (it.userId == currentUser?.id)
+        isToday && isMyAttendance
     }
 
     val sudahCheckIn = absensiHariIni != null
@@ -68,11 +83,7 @@ fun AbsensiScreen(
     val jamKeluar = if (sudahCheckOut) formatJamIso(absensiHariIni?.checkOutTime) else "--:--"
     val statusHariIni = absensiHariIni?.status ?: "Belum Presensi"
 
-    LaunchedEffect(Unit) {
-        attendanceViewModel.fetchAttendances()
-    }
-
-    // 🔴 2. DAFTAR NAV ITEM UNTUK NAVBAR
+    // DAFTAR NAV ITEM UNTUK NAVBAR
     val items = listOf(
         BottomNavItem("Home", Screen.DashboardKasir.route, Icons.Outlined.Home, Icons.Filled.Home),
         BottomNavItem("Transaksi", Screen.TransaksiBaru.route, Icons.Outlined.ReceiptLong, Icons.Filled.ReceiptLong),
@@ -80,13 +91,11 @@ fun AbsensiScreen(
         BottomNavItem("Profil", Screen.ProfilEmployee.route, Icons.Outlined.Person, Icons.Filled.Person)
     )
 
-    // 🔴 3. TRACKING ROUTE AKTIF
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
     Scaffold(
         containerColor = bgLight,
-        // 🔴 4. TAMBAHKAN BOTTOM BAR DI SINI
         bottomBar = {
             NavigationBar(
                 containerColor = Color.White,
@@ -130,7 +139,7 @@ fun AbsensiScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues) // 🔴 Mencegah konten tertabrak bottomBar
+                    .padding(paddingValues)
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -150,7 +159,8 @@ fun AbsensiScreen(
                             Box(modifier = Modifier.size(40.dp).background(Color.LightGray, shape = CircleShape)) {
                                 Icon(Icons.Filled.Person, contentDescription = null, tint = Color.White, modifier = Modifier.align(Alignment.Center))
                             }
-                            Text("KasirKu", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = utamaHijau)
+                            // 🔴 Menampilkan nama user yang sedang login di pojok atas
+                            Text(currentUser?.name ?: "KasirKu", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = utamaHijau)
                         }
                         IconButton(onClick = { /* Aksi Notifikasi */ }) {
                             Icon(Icons.Default.Notifications, contentDescription = null, tint = Color.DarkGray)
@@ -159,7 +169,6 @@ fun AbsensiScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // 2. JUDUL HALAMAN
                     Text(text = "Absensi Saya", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -204,23 +213,30 @@ fun AbsensiScreen(
 
                             Spacer(modifier = Modifier.height(20.dp))
 
+                            // 🔴 PERBAIKAN TOMBOL LOGIKA: Tombol Shift Baru Ditambahkan
                             Button(
                                 onClick = {
-                                    if (!sudahCheckIn) {
+                                    if (sudahCheckOut) {
+                                        // Aksi jika tombol "Mulai Shift Baru" ditekan
+                                        forceNewShift = true
+                                    } else if (!sudahCheckIn) {
+                                        // Aksi Absen Masuk
                                         attendanceViewModel.checkIn()
-                                    } else if (!sudahCheckOut) {
+                                        forceNewShift = false
+                                    } else {
+                                        // Aksi Absen Keluar
                                         attendanceViewModel.checkOut()
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (!sudahCheckIn) utamaHijau else merahTombol
+                                    containerColor = if (sudahCheckOut) biruTombol else if (!sudahCheckIn) utamaHijau else merahTombol
                                 ),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth().height(46.dp),
-                                enabled = !sudahCheckOut && !isLoading
+                                enabled = !isLoading
                             ) {
                                 val textTombol = when {
-                                    sudahCheckOut -> "Sudah Selesai Shift"
+                                    sudahCheckOut -> "Mulai Shift Baru"
                                     sudahCheckIn -> "Absen Keluar"
                                     else -> "Absen Masuk"
                                 }
@@ -255,6 +271,8 @@ fun AbsensiScreen(
                                     fontSize = 13.sp,
                                     color = Color.Gray
                                 )
+                                //nama
+                                Text(text = riwayat.user?.name ?: "Unknown", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
                             }
                             BadgeStatusAbsen(status = riwayat.status)
                         }
@@ -289,12 +307,29 @@ fun formatJamIso(isoString: String?): String {
     if (isoString.isNullOrBlank() || isoString == " " || isoString == "--:--") return "--:--"
     return try {
         if (isoString.contains("T")) {
-            val timePart = isoString.substringAfter("T")
-            timePart.take(5)
+            // 1. Siapkan parser untuk membaca jam server (UTC)
+            val parser = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.getDefault())
+            parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
+
+            // Bersihkan milidetik di belakang koma/titik agar tidak error saat di-parse
+            val cleanIso = isoString.substringBefore(".")
+            val date = parser.parse(cleanIso)
+
+            // 2. Siapkan formatter untuk mengubahnya ke zona waktu lokal (HP)
+            val formatter = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            formatter.timeZone = java.util.TimeZone.getDefault()
+
+            if (date != null) formatter.format(date) else "--:--"
         } else {
+            // Jika formatnya sudah jam biasa (HH:mm:ss)
             isoString.take(5)
         }
     } catch (e: Exception) {
-        "--:--"
+        // Fallback (cadangan) jika parsing gagal
+        if (isoString.contains("T")) {
+            isoString.substringAfter("T").take(5)
+        } else {
+            isoString.take(5)
+        }
     }
 }

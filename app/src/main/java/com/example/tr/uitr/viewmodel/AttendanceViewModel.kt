@@ -25,10 +25,14 @@ class AttendanceViewModel : ViewModel() {
         fetchAttendances()
     }
 
+    // Di dalam AttendanceViewModel.kt
+    // 🔴 PERBAIKAN: Fungsi fetch tetap kosong (tanpa parameter userId)
     fun fetchAttendances() {
         viewModelScope.launch {
             isLoading = true
+            errorMessage = null
             try {
+                // Kembalikan ke fungsi GET bawaan dari ApiService kamu
                 val response = RetrofitClient.instance.getAttendances()
                 if (response.success) {
                     attendances.clear()
@@ -38,6 +42,7 @@ class AttendanceViewModel : ViewModel() {
                 }
             } catch (e: Exception) {
                 errorMessage = e.message
+                android.util.Log.e("FETCH_ABSENSI", "Error: ${e.message}")
             } finally {
                 isLoading = false
             }
@@ -109,6 +114,12 @@ class AttendanceViewModel : ViewModel() {
                 isLoading = false
             }
         }
+    }
+
+    fun clearData() {
+        attendances.clear()
+        isLoading = false
+        errorMessage = null
     }
 
 }

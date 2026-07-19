@@ -29,7 +29,9 @@ import com.example.tr.ui.theme.PurplePrimary
 import com.example.tr.ui.theme.TextGray
 import com.example.tr.uitr.navigation.Screen
 import com.example.tr.uitr.viewmodel.AuthViewModel
+import com.example.tr.uitr.viewmodel.AttendanceViewModel
 import com.example.tr.uitr.components.AppDrawer
+import com.example.tr.uitr.viewmodel.TransactionViewModel
 import kotlinx.coroutines.launch
 
 // 🔴 1. STRUKTUR DATA BOTTOM NAV ITEM
@@ -49,6 +51,10 @@ fun ProfilEmployeeScreen(navController: NavController, authViewModel: AuthViewMo
     val userName = user?.name ?: "User"
     val userRole = user?.role ?: "Employee"
 
+    val attendanceViewModel: AttendanceViewModel = viewModel()
+    val transactionViewModel: TransactionViewModel = viewModel()
+
+
     val navBackStackEntry = navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry.value?.destination?.route
 
@@ -63,29 +69,8 @@ fun ProfilEmployeeScreen(navController: NavController, authViewModel: AuthViewMo
         ProfilBottomNavItem("Profil", Screen.Profil.route, Icons.Outlined.Person, Icons.Filled.Person)
     )
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            AppDrawer(
-                navController = navController,
-                currentRoute = currentRoute,
-                onCloseDrawer = { scope.launch { drawerState.close() } }
-            )
-        }
-    ) {
-        Scaffold(
-            containerColor = BgLight,
-            topBar = {
-                CenterAlignedTopAppBar(
-                    title = { Text("Profil", fontWeight = FontWeight.Bold, color = DarkNavy) },
-                    navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Filled.Menu, contentDescription = "Menu", tint = DarkNavy)
-                        }
-                    },
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = BgLight)
-                )
-            },
+    Scaffold(
+        containerColor = BgLight,
             // 🔴 3. TAMBAHKAN BOTTOM BAR DI SINI
             bottomBar = {
                 NavigationBar(
@@ -164,6 +149,8 @@ fun ProfilEmployeeScreen(navController: NavController, authViewModel: AuthViewMo
                 Button(
                     onClick = {
                         authViewModel.logout {
+                            attendanceViewModel.clearData()
+                            transactionViewModel.clearData()
                             navController.navigate(Screen.Login.route) {
                                 popUpTo(0) { inclusive = true }
                             }
@@ -180,7 +167,6 @@ fun ProfilEmployeeScreen(navController: NavController, authViewModel: AuthViewMo
             }
         }
     }
-}
 
 @Composable
 fun ProfileEmployeeMenuItem(icon: ImageVector, label: String) {

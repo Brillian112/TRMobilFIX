@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,7 +43,7 @@ import kotlinx.coroutines.launch
 fun KelolaKaryawanScreen(
     navController: NavController,
     viewModel: KaryawanViewModel = viewModel(),
-    authViewModel: AuthViewModel // 🔴 PERBAIKAN: Hapus '= viewModel()' agar menggunakan instance login yang valid
+    authViewModel: AuthViewModel
 ) {
     val userRole = authViewModel.user?.role ?: ""
     val karyawanList = viewModel.employees
@@ -61,7 +62,6 @@ fun KelolaKaryawanScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
-    // Otomatis muat ulang data karyawan saat halaman diakses dengan token yang aktif
     LaunchedEffect(Unit) {
         viewModel.fetchEmployees()
     }
@@ -140,7 +140,8 @@ fun KelolaKaryawanScreen(
                     item {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(categories) { category ->
-                                CategoryChip(
+                                // 🔴 PERBAIKAN: Disamakan memanggil KaryawanCategoryChip sesuai deklarasi di bawah
+                                KaryawanCategoryChip(
                                     title = category,
                                     isSelected = category == selectedCategory,
                                     onClick = { selectedCategory = category }
@@ -213,7 +214,6 @@ fun KelolaKaryawanScreen(
     }
 }
 
-// 🔴 PERBAIKAN: Menambahkan Komponen CategoryChip yang terlewat
 @Composable
 fun KaryawanCategoryChip(title: String, isSelected: Boolean, onClick: () -> Unit) {
     Surface(
@@ -317,7 +317,7 @@ fun FormKaryawanDialog(
 ) {
     var nama by remember { mutableStateOf(karyawan?.name ?: "") }
     var password by remember { mutableStateOf("") }
-    var peran by remember { mutableStateOf(karyawan?.role ?: "Employee") }
+    var peran by remember { mutableStateOf(karyawan?.role ?: "karyawan") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -341,8 +341,8 @@ fun FormKaryawanDialog(
                     TextButton(onClick = { peran = "Manager" }, modifier = Modifier.weight(1f)) {
                         Text("Manager", color = if (peran.equals("Manager", ignoreCase = true)) PurplePrimary else Color.Gray, fontWeight = FontWeight.Bold)
                     }
-                    TextButton(onClick = { peran = "Employee" }, modifier = Modifier.weight(1f)) {
-                        Text("Employee", color = if (peran.equals("Employee", ignoreCase = true)) PurplePrimary else Color.Gray, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { peran = "karyawan" }, modifier = Modifier.weight(1f)) {
+                        Text("karyawan", color = if (peran.equals("karyawan", ignoreCase = true)) PurplePrimary else Color.Gray, fontWeight = FontWeight.Bold)
                     }
                 }
             }

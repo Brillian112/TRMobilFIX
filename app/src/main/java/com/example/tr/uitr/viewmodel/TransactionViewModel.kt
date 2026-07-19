@@ -112,4 +112,10 @@ class TransactionViewModel : ViewModel() {
             }
         }
     }
+
+    fun clearData() {
+        transactions.clear()
+        temporaryTotalAmount = 0.0
+        temporarySelectedItems = emptyList()
+    }
 }

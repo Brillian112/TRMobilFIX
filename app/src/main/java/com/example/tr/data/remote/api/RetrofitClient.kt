@@ -1,38 +1,46 @@
 package com.example.tr.data.remote.api
 
 import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
+// 🔴 Pastikan ApiService kamu terimport, sesuaikan package-nya jika letaknya berbeda
+import com.example.tr.data.remote.api.ApiService
 
 object RetrofitClient {
     private const val BASE_URL = "https://kasirku-sand.vercel.app/"
-    
-    // Simpan token sementara di sini agar bisa diakses semua API
+
     var authToken: String? = null
 
-    private val okHttpClient = OkHttpClient.Builder()
-        .addInterceptor { chain ->
-            val original = chain.request()
-            val requestBuilder = original.newBuilder()
-                .header("Accept", "application/json")
-            
-            // Jika ada token, masukkan ke Header
-            authToken?.let {
-                requestBuilder.header("Authorization", "Bearer $it")
-            }
-
-            val request = requestBuilder.method(original.method, original.body).build()
-            chain.proceed(request)
+    private val client: OkHttpClient by lazy {
+        val logging = HttpLoggingInterceptor().apply {
+            level = HttpLoggingInterceptor.Level.BODY
         }
-        .build()
+
+        OkHttpClient.Builder()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor(logging)
+            .addInterceptor { chain ->
+                val originalRequest = chain.request()
+                val requestBuilder = originalRequest.newBuilder()
+
+                authToken?.let { token ->
+                    requestBuilder.addHeader("Authorization", "Bearer $token")
+                }
+
+                chain.proceed(requestBuilder.build())
+            }
+            .build()
+    }
 
     val instance: ApiService by lazy {
-        val retrofit = Retrofit.Builder()
+        Retrofit.Builder()
             .baseUrl(BASE_URL)
             .addConverterFactory(GsonConverterFactory.create())
-            .client(okHttpClient)
+            .client(client)
             .build()
-
-        retrofit.create(ApiService::class.java)
+            .create(ApiService::class.java)
     }
 }

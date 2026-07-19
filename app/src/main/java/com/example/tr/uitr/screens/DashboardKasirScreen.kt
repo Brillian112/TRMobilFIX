@@ -36,8 +36,6 @@ import java.util.Locale
 
 
 
-
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardKasirScreen(
@@ -49,11 +47,16 @@ fun DashboardKasirScreen(
     val utamaHijau = Color(0xFF0F6E52)
     val bgLight = Color(0xFFF8F9FA)
 
-    val namaKasir = authViewModel.user?.name ?: "Kasir"
+    // Ambil data user yang sedang aktif
+    val currentUser = authViewModel.user
+    val namaKasir = currentUser?.name ?: "Kasir"
 
-    LaunchedEffect(Unit) {
-        transactionViewModel.fetchTransactions()
-        attendanceViewModel.fetchAttendances()
+    // Pemicu reaktif: Jika user berganti/login, jalankan ulang fungsi fetch data
+    LaunchedEffect(currentUser) {
+        if (currentUser != null) {
+            transactionViewModel.fetchTransactions()
+            attendanceViewModel.fetchAttendances()
+        }
     }
 
     val todayDateObj = Date()
@@ -64,28 +67,26 @@ fun DashboardKasirScreen(
     val todayDisplayString = displayDateFormat.format(todayDateObj)
 
     // Kalkulasi SEMUA Transaksi Sukses
-    // 🔴 KODE BARU (Filter status 'completed' DAN tanggal harus hari ini)
     val semuaTransaksiSukses = transactionViewModel.transactions.filter {
         val statusMatch = it.status.equals("completed", ignoreCase = true) || it.status.equals("berhasil", ignoreCase = true)
-
-        // Pastikan field tanggal transaksi dari server ada nilainya
         val tanggalMatch = if (!it.transactionsDate.isNullOrBlank()) {
             it.transactionsDate.take(10) == todayApiString
         } else {
             false
         }
-
         statusMatch && tanggalMatch
     }
     val jumlahTransaksi = semuaTransaksiSukses.size
     val totalPenjualan = semuaTransaksiSukses.sumOf { it.totalAmount }
 
-    // Kalkulasi Kehadiran Hari Ini (Gunakan pemotong 10 karakter agar kebal format ISO)
-    val kehadiranHariIni = attendanceViewModel.attendances.find {
-        it.attendanceDate?.take(10) == todayApiString || it.createdAt?.take(10) == todayApiString
+    // 🔴 PERBAIKAN LOGIKA SHIFT: Cari absensi HARI INI yang khusus milik USER YANG LOGIN, ambil yang terbaru (findLast)
+    val kehadiranHariIni = attendanceViewModel.attendances.findLast {
+        val dateMatch = it.attendanceDate?.take(10) == todayApiString || it.createdAt?.take(10) == todayApiString
+        val userMatch = (it.user?.id == currentUser?.id) || (it.userId == currentUser?.id)
+        dateMatch && userMatch
     }
 
-    // 🔴 PERBAIKAN: Format jam masuk dan jam keluar menggunakan fungsi helper formatJamDashboard
+    // Format jam masuk dan jam keluar menggunakan fungsi helper formatJamDashboard
     val jamMasukFormated = if (kehadiranHariIni != null) formatJamDashboard(kehadiranHariIni.checkInTime) else "--:--"
     val jamKeluarFormated = if (kehadiranHariIni != null && !kehadiranHariIni.checkOutTime.isNullOrBlank() && kehadiranHariIni.checkOutTime != " ") {
         formatJamDashboard(kehadiranHariIni.checkOutTime)
@@ -148,7 +149,7 @@ fun DashboardKasirScreen(
             item { Spacer(modifier = Modifier.height(8.dp)) }
             item { HeaderSection(warnaTema = utamaHijau, namaKasir = namaKasir) }
 
-            // 🔴 Menerapkan jam masuk dan keluar yang sudah diformat rapi
+            // Menerapkan jam masuk dan keluar yang sudah diformat rapi
             item { ShiftCardSection(warnaTema = utamaHijau, tanggal = todayDisplayString, waktuShift = "$jamMasukFormated - $jamKeluarFormated", status = statusKehadiran) }
 
             item { MenuUtamaSection(warnaTema = utamaHijau, navController) }
@@ -159,7 +160,7 @@ fun DashboardKasirScreen(
 
             item {
                 RingkasanItem(
-                    judul = "Transaksi Hari Ini", // 🔴 Diubah agar lebih spesifik
+                    judul = "Transaksi Hari Ini",
                     nilai = jumlahTransaksi.toString(),
                     iconBackground = Color(0xFFEBE9F5),
                     iconTint = Color(0xFF6200EE),
@@ -169,7 +170,7 @@ fun DashboardKasirScreen(
             item {
                 val formatRupiah = NumberFormat.getNumberInstance(Locale("id", "ID")).format(totalPenjualan)
                 RingkasanItem(
-                    judul = "Penjualan Hari Ini", // 🔴 Diubah agar lebih spesifik
+                    judul = "Penjualan Hari Ini",
                     nilai = "Rp $formatRupiah",
                     iconBackground = Color(0xFFFFF9E6),
                     iconTint = Color(0xFFFFA000),
@@ -180,7 +181,6 @@ fun DashboardKasirScreen(
         }
     }
 }
-
 @Composable
 fun HeaderSection(warnaTema: Color, namaKasir: String) {
     Row(
@@ -380,12 +380,18 @@ fun formatJamDashboard(isoString: String?): String {
     if (isoString.isNullOrBlank() || isoString == " " || isoString == "--:--") return "--:--"
     return try {
         if (isoString.contains("T")) {
-            val timePart = isoString.substringAfter("T")
-            timePart.take(5)
+            val parser = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.getDefault())
+            parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            val cleanIso = isoString.substringBefore(".")
+            val date = parser.parse(cleanIso)
+
+            val formatter = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            formatter.timeZone = java.util.TimeZone.getDefault()
+            if (date != null) formatter.format(date) else "--:--"
         } else {
             isoString.take(5)
         }
     } catch (e: Exception) {
-        "--:--"
+        if (isoString.contains("T")) isoString.substringAfter("T").take(5) else isoString.take(5)
     }
 }

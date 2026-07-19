@@ -171,17 +171,17 @@ fun KelolaMenuScreen(
                         val matchesCategory = if (selectedCategoryName == "Semua") {
                             true
                         } else {
-                            val categoryName = menu.category?.name ?: apiCategories.find { it.id == menu.categoryId }?.name
+                            // PERBAIKAN 1: Pastikan perbandingan ID dilakukan secara aman (menggunakan toString)
+                            val categoryName = menu.category?.name ?: apiCategories.find { it.id.toString() == menu.categoryId.toString() }?.name
                             categoryName == selectedCategoryName
                         }
                         matchesCategory && menu.name.contains(searchQuery, ignoreCase = true)
                     }
 
                     items(filteredList) { menu ->
-                        // 1. Ambil nama kategori langsung dari objek relasi jika Laravel menyediakannya
-                        // 2. Jika tidak ada, cari di list dengan mengonversi ke String + memangkas spasi (trim) untuk keamanan penuh
+                        // PERBAIKAN 2: Konversi id ke String agar aman jika backend mengirim Long/Int/String secara acak
                         val categoryName = menu.category?.name
-                            ?: apiCategories.find { it.id.toString().trim() == menu.categoryId?.toString()?.trim() }?.name
+                            ?: apiCategories.find { it.id.toString() == menu.categoryId.toString() }?.name
                             ?: "No Category"
 
                         MenuCardItem(
@@ -192,7 +192,6 @@ fun KelolaMenuScreen(
                                 showFormDialog = true
                             },
                             onDeleteClick = {
-
                                 viewModel.deleteMenu(menu.id)
                             }
                         )

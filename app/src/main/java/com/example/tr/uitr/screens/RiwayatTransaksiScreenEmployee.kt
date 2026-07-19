@@ -266,13 +266,29 @@ fun ItemTransactionCard(transaction: Transaction) {
     // Ekstraksi Jam WIB dari data string tanggal/waktu transaksi
     val rawDate = transaction.transactionsDate ?: transaction.createdAt ?: ""
     val jamDisplay = try {
-        if (rawDate.contains("T")) {
-            rawDate.substringAfter("T").take(5)
-        } else {
+        if (rawDate.isNotBlank() && rawDate.contains("T")) {
+            // 1. Siapkan parser membaca jam server (UTC)
+            val parser = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.getDefault())
+            parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
+
+            // Buang milidetik di belakang titik agar tidak gagal saat di-parse
+            val cleanIso = rawDate.substringBefore(".")
+            val date = parser.parse(cleanIso)
+
+            // 2. Format ulang ke zona waktu lokal HP kasir (WIB)
+            val formatter = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            formatter.timeZone = java.util.TimeZone.getDefault()
+
+            if (date != null) formatter.format(date) else "00:00"
+        } else if (rawDate.isNotBlank()) {
+            // Jika dari sananya memang tidak pakai format 'T', potong seperti biasa
             rawDate.take(5)
+        } else {
+            "00:00"
         }
     } catch (e: Exception) {
-        "00:00"
+        // Cadangan aman jika server mengembalikan format yang berantakan
+        if (rawDate.contains("T")) rawDate.substringAfter("T").take(5) else "00:00"
     }
 
     Card(

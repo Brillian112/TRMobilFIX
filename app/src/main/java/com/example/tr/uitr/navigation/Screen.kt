@@ -25,7 +25,7 @@ sealed class Screen(val route: String) {
     object TransaksiEmployee : Screen("transaksi_employee")
 
     object ProfilEmployee : Screen("profil_employee")
-    object ProfilAdmin : Screen("profil_admin")
+
 
 
 }

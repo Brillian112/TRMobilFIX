@@ -11,7 +11,9 @@ data class Attendance(
     val status: String,
     @SerializedName("created_at") val createdAt: String?,
     @SerializedName("updated_at") val updatedAt: String?,
-    val user: User?
+
+    // 🔴 PERBAIKAN UTAMA: Tambahkan ini agar sinkron dengan key "users" dari Swagger backend!
+    @SerializedName("users") val user: User?
 )
 
 data class AttendanceRequest(

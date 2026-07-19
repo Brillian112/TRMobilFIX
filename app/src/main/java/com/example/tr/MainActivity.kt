@@ -29,6 +29,7 @@ import com.example.tr.uitr.screens.TransaksiBaruScreen
 import com.example.tr.uitr.screens.PembayaranSuksesScreen
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import com.example.tr.uitr.screens.ProfilEmployeeScreen
 import com.example.tr.uitr.screens.RiwayatTransaksiScreenEmployee
 import com.example.tr.uitr.viewmodel.AttendanceViewModel
 import com.example.tr.uitr.viewmodel.AuthViewModel
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
                         composable(Screen.Presensi.route) {
                             DaftarHadirScreen(
                                 navController = navController,
+                                authViewModel = sharedAuthViewModel
 
                             )
                         }
@@ -118,7 +120,8 @@ class MainActivity : ComponentActivity() {
                         composable(Screen.Absensi.route) {
                             AbsensiScreen(
                                 navController = navController,
-                                attendanceViewModel = sharedAttendanceViewModel
+                                attendanceViewModel = sharedAttendanceViewModel,
+                                authViewModel = sharedAuthViewModel
                             )
                         }
                         // --- RUTE TRANSAKSI BARU ---
@@ -152,7 +155,8 @@ class MainActivity : ComponentActivity() {
                             PembayaranSuksesScreen(
                                 navController = navController,
                                 transactionViewModel = sharedTransactionViewModel,
-                                uangDiterima = uangDiterima
+                                uangDiterima = uangDiterima,
+                                authViewModel = sharedAuthViewModel
                             )
                         }
 
@@ -166,9 +170,10 @@ class MainActivity : ComponentActivity() {
                         }
 
                         composable(Screen.ProfilEmployee.route) {
-                            com.example.tr.uitr.screens.ProfilEmployeeScreen(
+                            ProfilEmployeeScreen(
                                 navController = navController,
                                 authViewModel = sharedAuthViewModel
+
                             )
                         }
                     }

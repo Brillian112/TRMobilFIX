@@ -47,10 +47,20 @@ class KaryawanViewModel : ViewModel() {
     fun createEmployee(name: String, password: String, role: String) {
         viewModelScope.launch {
             try {
-                RetrofitClient.instance.createUser(RegisterRequest(name, password, role))
+                // 🔴 PERBAIKAN 1: Pastikan role dikirim dengan huruf kecil semua ke backend
+                val roleSafe = role.lowercase()
+
+                RetrofitClient.instance.createUser(RegisterRequest(name, password, roleSafe))
                 fetchEmployees()
+
+            } catch (e: retrofit2.HttpException) {
+                // 🔴 PERBAIKAN 2: Tangkap respons error spesifik dari backend (Misal: HTTP 400 Bad Request)
+                val errorBody = e.response()?.errorBody()?.string()
+                errorMessage = errorBody
+                android.util.Log.e("KARYAWAN_API", "Gagal Tambah Karyawan: $errorBody")
             } catch (e: Exception) {
                 errorMessage = e.message
+                android.util.Log.e("KARYAWAN_API", "Error Sistem: ${e.message}")
             }
         }
     }
@@ -58,10 +68,16 @@ class KaryawanViewModel : ViewModel() {
     fun updateEmployee(id: Long, name: String, password: String, role: String) {
         viewModelScope.launch {
             try {
-                RetrofitClient.instance.updateUser(id, RegisterRequest(name, password, role))
+                val roleSafe = role.lowercase()
+                RetrofitClient.instance.updateUser(id, RegisterRequest(name, password, roleSafe))
                 fetchEmployees()
+            } catch (e: retrofit2.HttpException) {
+                val errorBody = e.response()?.errorBody()?.string()
+                errorMessage = errorBody
+                android.util.Log.e("KARYAWAN_API", "Gagal Update Karyawan: $errorBody")
             } catch (e: Exception) {
                 errorMessage = e.message
+                android.util.Log.e("KARYAWAN_API", "Error Sistem: ${e.message}")
             }
         }
     }
@@ -69,10 +85,21 @@ class KaryawanViewModel : ViewModel() {
     fun deleteEmployee(id: Long) {
         viewModelScope.launch {
             try {
-                RetrofitClient.instance.deleteUser(id)
-                fetchEmployees()
+                // 1. Simpan hasil kembalian dari Retrofit ke dalam variabel
+                val response = RetrofitClient.instance.deleteUser(id)
+
+                // 2. Cek apakah status HTTP-nya sukses (200-299)
+                if (response.isSuccessful) {
+                    fetchEmployees() // Jika sukses terhapus di backend, refresh list di layar
+                } else {
+                    // 3. Jika ditolak server, baca pesan error aslinya di sini
+                    val errorBody = response.errorBody()?.string()
+                    errorMessage = errorBody
+                    android.util.Log.e("KARYAWAN_API", "Gagal Hapus Karyawan: $errorBody")
+                }
             } catch (e: Exception) {
                 errorMessage = e.message
+                android.util.Log.e("KARYAWAN_API", "Error Sistem: ${e.message}")
             }
         }
     }

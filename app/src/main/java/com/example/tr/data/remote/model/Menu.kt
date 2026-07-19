@@ -12,7 +12,7 @@ data class Menu(
     @SerializedName("image_url") val imageUrl: String?,
     @SerializedName("created_at") val createdAt: String?,
     @SerializedName("updated_at") val updatedAt: String?,
-    @SerializedName("kategori") val category: Category?
+    @SerializedName("categories") val category: Category?,
 )
 
 data class MenuRequest(

@@ -35,7 +35,7 @@ data class SingleUserResponse(
 )
 
 data class RegisterRequest(
-    val name: String,
+    @SerializedName("nama") val name: String,
     val password: String,
     val role: String
 )

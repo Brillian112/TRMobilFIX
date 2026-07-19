@@ -35,27 +35,30 @@ import com.example.tr.ui.theme.TextGray
 import com.example.tr.ui.theme.YellowIcon
 import com.example.tr.uitr.components.StatusBadge
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DaftarHadirScreen(
     navController: NavController,
     viewModel: AttendanceViewModel = viewModel(),
-    authViewModel: AuthViewModel = viewModel()
+    authViewModel: AuthViewModel
 ) {
     val userRole = authViewModel.user?.role ?: ""
-    // STATE FROM VIEWMODEL
     val attendanceList = viewModel.attendances
     var searchQuery by remember { mutableStateOf("") }
 
-    // State Simulasi Tanggal (Bisa diambil dari attendanceDate record pertama jika ada)
-    val currentDate = "23 Okt 2023" // Tetap dummy atau format dari API
+    // Mengambil tanggal hari ini secara dinamis untuk UI pemilih tanggal
+    val currentDate = remember {
+        SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).format(Date())
+    }
 
-    // State Dialog Tambah Manual
     var showFormDialog by remember { mutableStateOf(false) }
 
-    // Hitung Ringkasan Dinamis
-    val totalHadir = attendanceList.count { it.status.equals("Hadir", ignoreCase = true) }
+    // Hitung Ringkasan Dinamis (Kebal huruf kapital/kecil dari database)
+    val totalHadir = attendanceList.count { it.status.equals("Hadir", ignoreCase = true) || it.status.equals("success", ignoreCase = true) }
     val totalAbsen = attendanceList.count { it.status.equals("Absen", ignoreCase = true) }
     val totalIzin = attendanceList.count { it.status.equals("Izin", ignoreCase = true) }
 
@@ -70,13 +73,20 @@ fun DaftarHadirScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
+    // 🔴 PERBAIKAN: Paksa muat ulang data kehadiran begitu layar diakses dengan token admin yang aktif
+    LaunchedEffect(authViewModel.user) {
+        if (authViewModel.user != null) {
+            // Begitu Token Admin terdeteksi valid, paksa tembak API ulang untuk mengambil data segar
+            viewModel.fetchAttendances()
+        }
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
             AppDrawer(
                 navController = navController,
                 currentRoute = currentRoute,
-
                 onCloseDrawer = { scope.launch { drawerState.close() } }
             )
         }
@@ -97,7 +107,7 @@ fun DaftarHadirScreen(
         ) { paddingValues ->
             if (viewModel.isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = DarkNavy)
                 }
             } else {
                 Column(
@@ -108,7 +118,6 @@ fun DaftarHadirScreen(
                 ) {
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    // Header Teks
                     Text("Daftar Hadir", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DarkNavy)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text("Kelola presensi karyawan hari ini.", fontSize = 13.sp, color = TextGray)
@@ -125,7 +134,7 @@ fun DaftarHadirScreen(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(onClick = { /* Implement Prev Date */ }, modifier = Modifier.size(24.dp)) {
+                            IconButton(onClick = { }, modifier = Modifier.size(24.dp)) {
                                 Icon(Icons.Filled.ChevronLeft, contentDescription = "Prev", tint = DarkNavy)
                             }
                             Spacer(modifier = Modifier.width(12.dp))
@@ -133,7 +142,7 @@ fun DaftarHadirScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(currentDate, fontWeight = FontWeight.Bold, color = DarkNavy, fontSize = 14.sp)
                             Spacer(modifier = Modifier.width(12.dp))
-                            IconButton(onClick = { /* Implement Next Date */ }, modifier = Modifier.size(24.dp)) {
+                            IconButton(onClick = { }, modifier = Modifier.size(24.dp)) {
                                 Icon(Icons.Filled.ChevronRight, contentDescription = "Next", tint = DarkNavy)
                             }
                         }
@@ -153,11 +162,10 @@ fun DaftarHadirScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // Wadah Putih
+                    // Wadah Putih Utama
                     Card(
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                         border = BorderStroke(1.dp, Color(0xFFF1F5F9)),
                         modifier = Modifier.fillMaxWidth().weight(1f)
                     ) {
@@ -186,18 +194,7 @@ fun DaftarHadirScreen(
                                 }
                             }
 
-                            Box(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                                Button(
-                                    onClick = { showFormDialog = true },
-                                    colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth().height(50.dp)
-                                ) {
-                                    Icon(Icons.Filled.Add, contentDescription = "Tambah", tint = Color.White)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Tambah Absensi Manual", fontWeight = FontWeight.Bold)
-                                }
-                            }
+
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
@@ -206,20 +203,7 @@ fun DaftarHadirScreen(
         }
     }
 
-    if (showFormDialog) {
-        FormAbsensiDialog(
-            onDismiss = { showFormDialog = false },
-            onSave = { userId, status ->
-                viewModel.submitAttendance(userId, status)
-                showFormDialog = false
-            }
-        )
-    }
-}
 
-@Composable
-fun TopBarKehadiran() {
-    // Deprecated in favor of Scaffold TopBar
 }
 
 @Composable
@@ -245,6 +229,12 @@ fun SummaryBox(modifier: Modifier, title: String, count: String, icon: ImageVect
 
 @Composable
 fun KehadiranItemRow(attendance: Attendance) {
+    // 🔴 PERBAIKAN: Pembersihan String Jam agar terbebas dari format ISO mentah database
+    val jamTampil = remember(attendance.checkInTime) {
+        val rawTime = attendance.checkInTime ?: "--:--"
+        if (rawTime.contains("T")) rawTime.substringAfter("T").take(5) else rawTime.take(5)
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -255,88 +245,28 @@ fun KehadiranItemRow(attendance: Attendance) {
                 modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xFFE2E8F0)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(attendance.user?.name?.take(1)?.uppercase() ?: "?", color = TextGray, fontWeight = FontWeight.Bold)
+                //profil inisial nama
+                Text(
+                    text = attendance.user?.name?.take(1)?.uppercase() ?: "?",
+                    color = TextGray,
+                    fontWeight = FontWeight.Bold
+                )
             }
             Spacer(modifier = Modifier.width(16.dp))
             Column {
-                Text(text = attendance.user?.name ?: "Unknown", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = DarkNavy)
+                Text(text = attendance.user?.name ?: "Unknown Karyawan", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = DarkNavy)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.AccessTime, contentDescription = "Waktu", modifier = Modifier.size(12.dp), tint = TextGray)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = attendance.checkInTime ?: "--:--", fontSize = 12.sp, color = TextGray)
+                    Text(text = "$jamTampil WIB", fontSize = 12.sp, color = TextGray)
                 }
             }
         }
-
         StatusBadge(status = attendance.status)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun FormAbsensiDialog(onDismiss: () -> Unit, onSave: (Long, String) -> Unit) {
-    var userId by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("Hadir") }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Tambah Absensi", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = userId,
-                    onValueChange = { userId = it },
-                    label = { Text("User ID") },
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
-                    )
-                )
-                Text("Status:", fontWeight = FontWeight.Bold, color = DarkNavy)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    StatusChip(
-                        label = "Hadir",
-                        isSelected = status == "Hadir",
-                        selectedColor = GreenIcon,
-                        onClick = { status = "Hadir" },
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatusChip(
-                        label = "Izin",
-                        isSelected = status == "Izin",
-                        selectedColor = YellowIcon,
-                        onClick = { status = "Izin" },
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatusChip(
-                        label = "Absen",
-                        isSelected = status == "Absen",
-                        selectedColor = RedIcon,
-                        onClick = { status = "Absen" },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { 
-                    userId.toLongOrNull()?.let { onSave(it, status) } 
-                }, 
-                colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                enabled = userId.isNotBlank()
-            ) { 
-                Text("Simpan") 
-            }
-        },
-        dismissButton = { 
-            TextButton(onClick = onDismiss) { Text("Batal") } 
-        }
-    )
-}
 
 @Composable
 fun StatusChip(

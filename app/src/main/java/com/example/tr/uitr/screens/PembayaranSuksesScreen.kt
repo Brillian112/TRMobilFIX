@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.tr.uitr.navigation.Screen
+import com.example.tr.uitr.viewmodel.AuthViewModel
 import com.example.tr.uitr.viewmodel.TransactionViewModel
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -28,10 +29,15 @@ import java.util.*
 fun PembayaranSuksesScreen(
     navController: NavController,
     transactionViewModel: TransactionViewModel,
+    authViewModel: AuthViewModel,
     uangDiterima: Double
 ) {
     val utamaHijau = Color(0xFF0F6E52)
     val bgLight = Color(0xFFF8F9FA)
+
+    // Ambil data user yang sedang aktif
+    val currentUser = authViewModel.user
+    val namaKasir = currentUser?.name ?: "Kasir"
     
     // Data dari ViewModel (Asumsi transaksi terakhir yang baru dibuat)
     val totalTagihan = transactionViewModel.temporaryTotalAmount + (transactionViewModel.temporaryTotalAmount * 0.1)
@@ -119,7 +125,8 @@ fun PembayaranSuksesScreen(
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Kasir", fontSize = 12.sp, color = Color.Gray)
-                    Text("Admin", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    //kasir yang sedang shift
+                    Text(namaKasir, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), thickness = 1.dp, color = Color(0xFFEEEEEE))
